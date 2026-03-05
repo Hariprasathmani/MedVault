@@ -10,5 +10,7 @@ import java.util.List;
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     List<AuditLog> findByUserId(Long userId);
 
+    List<AuditLog> findByUserIdOrderByTimestampDesc(Long userId);
+
     List<AuditLog> findByTargetId(Long targetId);
 }

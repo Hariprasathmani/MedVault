@@ -13,11 +13,12 @@ const DashboardLayout = () => {
         <div className="dashboard-layout">
             <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-            <main className="main-content">
+            <main className="main-content" style={{ marginLeft: '280px', width: 'calc(100% - 280px)' }}>
                 <header className="topbar">
                     <button
                         className="menu-toggle"
                         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                        style={{ display: 'none' }}
                     >
                         <Menu size={24} />
                     </button>
@@ -43,6 +44,18 @@ const DashboardLayout = () => {
                     <Outlet />
                 </div>
             </main>
+
+            <style>{`
+                @media (max-width: 1024px) {
+                    .main-content {
+                        margin-left: 0 !important;
+                        width: 100% !important;
+                    }
+                    .menu-toggle {
+                        display: block !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

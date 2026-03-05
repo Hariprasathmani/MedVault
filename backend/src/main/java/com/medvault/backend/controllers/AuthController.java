@@ -55,25 +55,36 @@ public class AuthController {
 
         @PostMapping("/login")
         public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
+                try {
+                        // Check if user exists
+                        User user = userRepository.findByEmail(loginRequest.getEmail()).orElse(null);
+                        if (user == null) {
+                                return ResponseEntity.status(401)
+                                                .body(new ApiResponse<>(false, null, "Invalid credentials. User not found."));
+                        }
 
-                Authentication authentication = authenticationManager.authenticate(
-                                new UsernamePasswordAuthenticationToken(loginRequest.getEmail(),
-                                                loginRequest.getPassword()));
+                        Authentication authentication = authenticationManager.authenticate(
+                                        new UsernamePasswordAuthenticationToken(loginRequest.getEmail(),
+                                                        loginRequest.getPassword()));
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-                String jwt = jwtUtils.generateJwtToken(authentication);
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                        String jwt = jwtUtils.generateJwtToken(authentication);
 
-                org.springframework.security.core.userdetails.User userDetails = (org.springframework.security.core.userdetails.User) authentication
-                                .getPrincipal();
+                        org.springframework.security.core.userdetails.User userDetails = (org.springframework.security.core.userdetails.User) authentication
+                                        .getPrincipal();
 
-                User user = userRepository.findByEmail(userDetails.getUsername()).orElseThrow();
+                        User authenticatedUser = userRepository.findByEmail(userDetails.getUsername()).orElseThrow();
 
-                return ResponseEntity.ok(new ApiResponse<JwtResponse>(true, new JwtResponse(jwt,
-                                user.getId(),
-                                user.getEmail(),
-                                user.getName(),
-                                user.getRole(),
-                                user.getAvatar()), "Login successful"));
+                        return ResponseEntity.ok(new ApiResponse<JwtResponse>(true, new JwtResponse(jwt,
+                                        authenticatedUser.getId(),
+                                        authenticatedUser.getEmail(),
+                                        authenticatedUser.getName(),
+                                        authenticatedUser.getRole(),
+                                        authenticatedUser.getAvatar()), "Login successful"));
+                } catch (Exception e) {
+                        return ResponseEntity.status(401)
+                                        .body(new ApiResponse<>(false, null, "Invalid credentials or server error. Please try again."));
+                }
         }
 
         @PostMapping("/send-otp")

@@ -11,5 +11,9 @@ import java.util.List;
 public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Long> {
     List<MedicalRecord> findByPatient(User patient);
 
+    List<MedicalRecord> findByPatientAndDeletedFalse(User patient);
+
     List<MedicalRecord> findByPatientId(Long patientId);
+
+    List<MedicalRecord> findByPatientIdAndDeletedFalse(Long patientId);
 }

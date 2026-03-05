@@ -10,11 +10,13 @@ const MedicalRecords = () => {
     const [activeCategory, setActiveCategory] = useState('All Records');
     const [dragActive, setDragActive] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [documentDate, setDocumentDate] = useState('');
     const fileInputRef = useRef(null);
 
     // Consent Management State
     const [doctors, setDoctors] = useState([]);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [doctorSearchQuery, setDoctorSearchQuery] = useState('');
     const [sharedAccess, setSharedAccess] = useState([]);
 
 
@@ -73,6 +75,9 @@ const MedicalRecords = () => {
         formData.append('title', file.name);
         formData.append('category', 'Lab Report'); // Default or user selection
         formData.append('notes', '');
+        if (documentDate) {
+            formData.append('documentDate', documentDate);
+        }
 
         setIsUploading(true);
         try {
@@ -82,8 +87,8 @@ const MedicalRecords = () => {
                 }
             });
             if (response.data.success) {
-                alert(`File "${file.name}" uploaded successfully!`);
-                fetchRecords(); // Refresh the list
+                alert(`File "${file.name}" uploaded and encrypted successfully!`);
+                fetchInitialData(); // Refresh the list
             }
         } catch (error) {
             console.error("Upload error:", error);
@@ -111,8 +116,18 @@ const MedicalRecords = () => {
     const categories = ['All Records', 'Prescriptions', 'Lab Report', 'Diagnosis'];
 
     const filteredRecords = records.filter(record => {
-        if (activeCategory === 'All Records') return true;
-        return record.category === activeCategory || record.category + 's' === activeCategory;
+        // Category filter
+        if (activeCategory !== 'All Records' && record.category !== activeCategory && record.category + 's' !== activeCategory) {
+            return false;
+        }
+        
+        // Search filter
+        if (searchQuery && !record.title.toLowerCase().includes(searchQuery.toLowerCase()) && 
+            !record.notes?.toLowerCase().includes(searchQuery.toLowerCase())) {
+            return false;
+        }
+        
+        return true;
     });
 
     const handleGrantAccess = async (doctorId) => {
@@ -143,7 +158,7 @@ const MedicalRecords = () => {
 
     const hasAccess = (doctorId) => sharedAccess.some(s => s.doctorId === doctorId);
 
-    const filteredDoctors = doctors.filter(d => d.name.toLowerCase().includes(searchQuery.toLowerCase()) || d.specialty.toLowerCase().includes(searchQuery.toLowerCase()));
+    const filteredDoctors = doctors.filter(d => d.name.toLowerCase().includes(doctorSearchQuery.toLowerCase()) || d.specialty.toLowerCase().includes(doctorSearchQuery.toLowerCase()));
 
     return (
         <div>
@@ -207,6 +222,24 @@ const MedicalRecords = () => {
                             </div>
                             <button className="btn btn-primary" type="button">Select File</button>
                         </div>
+                    </div>
+
+                    {/* Search and Filters */}
+                    <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', alignItems: 'center' }}>
+                        <input
+                            type="text"
+                            placeholder="Search records by title or notes..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            style={{ flex: 1, padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+                        />
+                        <input
+                            type="date"
+                            value={documentDate}
+                            onChange={(e) => setDocumentDate(e.target.value)}
+                            style={{ padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+                            title="Document Date (for new uploads)"
+                        />
                     </div>
 
                     {/* Filters */}
@@ -298,8 +331,8 @@ const MedicalRecords = () => {
                             <input
                                 type="text"
                                 placeholder="Search by doctor name or specialty..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
+                                value={doctorSearchQuery}
+                                onChange={(e) => setDoctorSearchQuery(e.target.value)}
                                 style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1.5rem' }}
                             />
 

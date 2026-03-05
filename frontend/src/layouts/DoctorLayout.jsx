@@ -13,11 +13,12 @@ const DoctorLayout = () => {
         <div className="dashboard-layout doctor-theme">
             <DoctorSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-            <main className="main-content">
+            <main className="main-content" style={{ marginLeft: '280px', width: 'calc(100% - 280px)' }}>
                 <header className="topbar" style={{ backgroundColor: 'white', borderBottom: '1px solid #e2e8f0' }}>
                     <button
                         className="menu-toggle"
                         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                        style={{ display: 'none' }}
                     >
                         <Menu size={24} />
                     </button>
@@ -66,6 +67,18 @@ const DoctorLayout = () => {
                 }
                 .doctor-theme .btn-primary:hover {
                     background-color: var(--primary-dark);
+                }
+                @media (max-width: 1024px) {
+                    .main-content {
+                        margin-left: 0 !important;
+                        width: 100% !important;
+                    }
+                    .menu-toggle {
+                        display: block !important;
+                    }
+                    .doctor-info-text {
+                        display: none;
+                    }
                 }
                 @media (max-width: 640px) {
                     .doctor-info-text {

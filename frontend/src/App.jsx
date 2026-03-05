@@ -22,7 +22,9 @@ import AppointmentRequests from './pages/Doctor/AppointmentRequests';
 import DoctorAppointments from './pages/Doctor/DoctorAppointments';
 import PatientsList from './pages/Doctor/PatientsList';
 import AvailabilityManagement from './pages/Doctor/Availability';
+import ConsultationsList from './pages/Doctor/ConsultationsList';
 import Consultation from './pages/Doctor/Consultation';
+import SharedRecords from './pages/Doctor/SharedRecords';
 import DoctorNotifications from './pages/Doctor/DoctorNotifications';
 import DoctorProfile from './pages/Doctor/DoctorProfile';
 
@@ -91,8 +93,9 @@ function App() {
                 <Route path="appointments" element={<DoctorAppointments />} />
                 <Route path="patients" element={<PatientsList />} />
                 <Route path="availability" element={<AvailabilityManagement />} />
-                <Route path="consultations" element={<Consultation />} />
+                <Route path="consultations" element={<ConsultationsList />} />
                 <Route path="consultations/:appointmentId" element={<Consultation />} />
+                <Route path="shared-records" element={<SharedRecords />} />
                 <Route path="notifications" element={<DoctorNotifications />} />
                 <Route path="profile" element={<DoctorProfile />} />
               </Route>

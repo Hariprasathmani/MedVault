@@ -13,6 +13,7 @@ import com.medvault.backend.repository.NotificationRepository;
 import com.medvault.backend.models.Notification;
 import com.medvault.backend.models.DoctorAvailability;
 import com.medvault.backend.repository.DoctorAvailabilityRepository;
+import com.medvault.backend.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,6 +46,9 @@ public class PatientController {
 
     @Autowired
     DoctorAvailabilityRepository availabilityRepository;
+
+    @Autowired
+    EmailService emailService;
 
     // GET /api/doctors
     @GetMapping("/doctors")
@@ -119,6 +123,25 @@ public class PatientController {
         notification.setType("INFO");
         notificationRepository.save(notification);
 
+        // Send email to patient confirming booking
+        emailService.sendAppointmentBookingEmail(
+            patient.getEmail(),
+            patient.getName(),
+            doctor.getName(),
+            appointmentDto.getDate(),
+            appointmentDto.getTimeSlot()
+        );
+
+        // Send email to doctor about new appointment request
+        emailService.sendNewAppointmentNotificationToDoctor(
+            doctor.getEmail(),
+            doctor.getName(),
+            patient.getName(),
+            appointmentDto.getDate(),
+            appointmentDto.getTimeSlot(),
+            appointmentDto.getReason()
+        );
+
         return ResponseEntity.ok(new ApiResponse<>(true, savedAppointment, "Appointment booked successfully"));
     }
 
@@ -136,5 +159,33 @@ public class PatientController {
     public ResponseEntity<?> submitFeedback(@RequestBody Feedback feedback) {
         Feedback savedFeedback = feedbackRepository.save(feedback);
         return ResponseEntity.ok(new ApiResponse<>(true, savedFeedback, "Feedback submitted successfully"));
+    }
+
+    // PUT /api/appointments/{id}/cancel
+    @PreAuthorize("hasRole('PATIENT')")
+    @PutMapping("/appointments/{id}/cancel")
+    public ResponseEntity<?> cancelAppointment(@PathVariable Long id) {
+        Appointment appointment = appointmentRepository.findById(id).orElseThrow();
+        appointment.setStatus("CANCELLED");
+        appointmentRepository.save(appointment);
+
+        // Send notification to Doctor
+        Notification notification = new Notification();
+        notification.setUserId(appointment.getDoctor().getId());
+        notification.setMessage("Appointment cancelled by " + appointment.getPatient().getName() + 
+                               " on " + appointment.getAppointmentDate());
+        notification.setType("WARNING");
+        notificationRepository.save(notification);
+
+        // Send email to doctor about cancellation
+        emailService.sendAppointmentCancelledToDoctor(
+            appointment.getDoctor().getEmail(),
+            appointment.getDoctor().getName(),
+            appointment.getPatient().getName(),
+            appointment.getAppointmentDate().toString(),
+            appointment.getTimeSlot()
+        );
+
+        return ResponseEntity.ok(new ApiResponse<>(true, appointment, "Appointment cancelled successfully"));
     }
 }

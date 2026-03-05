@@ -7,6 +7,7 @@ import com.medvault.backend.repository.AppointmentRepository;
 import com.medvault.backend.repository.DoctorAvailabilityRepository;
 import com.medvault.backend.repository.NotificationRepository;
 import com.medvault.backend.models.Notification;
+import com.medvault.backend.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,6 +32,9 @@ public class DoctorController {
 
     @Autowired
     NotificationRepository notificationRepository;
+
+    @Autowired
+    EmailService emailService;
 
     // GET /api/doctor/dashboard/stats
     @GetMapping("/dashboard/stats/{doctorId}")
@@ -80,6 +84,26 @@ public class DoctorController {
         notification.setType(newStatus.equals("APPROVED") ? "SUCCESS" : "WARNING");
         notificationRepository.save(notification);
 
+        // Send email to patient based on status
+        if (newStatus.equals("APPROVED")) {
+            emailService.sendAppointmentApprovedEmail(
+                appointment.getPatient().getEmail(),
+                appointment.getPatient().getName(),
+                appointment.getDoctor().getName(),
+                appointment.getAppointmentDate().toString(),
+                appointment.getTimeSlot(),
+                appointment.getConsultationType()
+            );
+        } else if (newStatus.equals("REJECTED")) {
+            emailService.sendAppointmentRejectedEmail(
+                appointment.getPatient().getEmail(),
+                appointment.getPatient().getName(),
+                appointment.getDoctor().getName(),
+                appointment.getAppointmentDate().toString(),
+                appointment.getTimeSlot()
+            );
+        }
+
         return ResponseEntity.ok(new ApiResponse<>(true, appointment, "Appointment " + newStatus));
     }
 
@@ -98,6 +122,14 @@ public class DoctorController {
         notification.setMessage("Consultation completed for your visit on " + appointment.getAppointmentDate());
         notification.setType("SUCCESS");
         notificationRepository.save(notification);
+
+        // Send email to patient about completed consultation
+        emailService.sendAppointmentCompletedEmail(
+            appointment.getPatient().getEmail(),
+            appointment.getPatient().getName(),
+            appointment.getDoctor().getName(),
+            appointment.getAppointmentDate().toString()
+        );
 
         return ResponseEntity.ok(new ApiResponse<>(true, appointment, "Consultation saved successfully"));
     }
