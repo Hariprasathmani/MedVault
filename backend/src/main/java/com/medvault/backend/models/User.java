@@ -23,9 +23,23 @@ public class User {
     @Column(nullable = false)
     private String name;
 
-    private String role; // "ROLE_PATIENT" or "ROLE_DOCTOR"
+    // ROLE_PATIENT or ROLE_DOCTOR
+    @Column(nullable = false)
+    private String role;
 
     private String avatar;
+
+    // ============================
+    // Patient Profile Relationship
+    // ============================
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private PatientProfile patientProfile;
+
+    // ============================
+    // Doctor Profile Relationship
+    // ============================
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private DoctorProfile doctorProfile;
 
     public User(String email, String password, String name, String role) {
         this.email = email;

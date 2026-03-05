@@ -39,6 +39,7 @@ public class RateLimitingConfig implements WebMvcConfigurer {
             
             if (count.incrementAndGet() > MAX_REQUESTS_PER_MINUTE) {
                 response.setStatus(429); // Too Many Requests
+                response.setContentType("application/json");
                 response.getWriter().write("{\"error\":\"Rate limit exceeded. Maximum 100 requests per minute.\"}");
                 return false;
             }

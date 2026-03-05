@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, FileText, Bell, Pill } from 'lucide-react';
+import { Calendar, FileText, Bell, Pill, Heart, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAppointments } from '../context/AppointmentContext';
 import api from '../utils/api';
+import HealthInsights from '../components/HealthInsights';
+import AnalyticsDashboard from '../components/AnalyticsDashboard';
 
 // Icon mapping helper
 const iconMap = {
     Calendar: Calendar,
     FileText: FileText,
     Bell: Bell,
-    Pill: Pill
+    Pill: Pill,
+    Heart: Heart,
+    TrendingUp: TrendingUp
 };
 
 const Dashboard = () => {
@@ -18,6 +22,7 @@ const Dashboard = () => {
 
     const [recordsCount, setRecordsCount] = useState(0);
     const [notificationsCount, setNotificationsCount] = useState(0);
+    const [activeTab, setActiveTab] = useState('overview');
 
     useEffect(() => {
         const fetchDashboardData = async () => {
@@ -75,6 +80,12 @@ const Dashboard = () => {
         { title: "Active Prescriptions", value: activePrescriptionsCount.toString(), icon: "Pill", color: "text-rose-600", bg: "bg-rose-100" }
     ];
 
+    const tabs = [
+        { id: 'overview', label: 'Overview', icon: 'Calendar' },
+        { id: 'insights', label: 'Health Insights', icon: 'Heart' },
+        { id: 'analytics', label: 'Analytics', icon: 'TrendingUp' }
+    ];
+
     return (
         <div>
             <div className="mb-8">
@@ -82,29 +93,69 @@ const Dashboard = () => {
                 <p>Here's what's happening with your health today.</p>
             </div>
 
-            <div className="dashboard-grid">
-                {stats.map((stat, index) => {
-                    const Icon = iconMap[stat.icon];
+            {/* Tab Navigation */}
+            <div style={{ display: 'flex', background: '#f1f5f9', padding: '0.25rem', borderRadius: '8px', marginBottom: '2rem' }}>
+                {tabs.map(tab => {
+                    const Icon = iconMap[tab.icon];
                     return (
-                        <div key={index} className="stat-card">
-                            <div className="stat-info">
-                                <h3>{stat.value}</h3>
-                                <p>{stat.title}</p>
-                            </div>
-                            <div className={`stat-icon ${stat.bg} ${stat.color}`}>
-                                <Icon size={24} />
-                            </div>
-                        </div>
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            style={{
+                                padding: '0.75rem 1.5rem',
+                                borderRadius: '6px',
+                                border: 'none',
+                                background: activeTab === tab.id ? 'white' : 'transparent',
+                                color: activeTab === tab.id ? '#7C3AED' : '#64748b',
+                                fontWeight: activeTab === tab.id ? 600 : 400,
+                                boxShadow: activeTab === tab.id ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                flex: 1,
+                                justifyContent: 'center'
+                            }}
+                        >
+                            <Icon size={18} />
+                            {tab.label}
+                        </button>
                     );
                 })}
             </div>
 
-            <div className="card">
-                <div className="card-header">
-                    <h2>Recent Activity</h2>
-                </div>
-                <p className="text-muted">No recent activity to show.</p>
-            </div>
+            {/* Tab Content */}
+            {activeTab === 'overview' && (
+                <>
+                    <div className="dashboard-grid">
+                        {stats.map((stat, index) => {
+                            const Icon = iconMap[stat.icon];
+                            return (
+                                <div key={index} className="stat-card">
+                                    <div className="stat-info">
+                                        <h3>{stat.value}</h3>
+                                        <p>{stat.title}</p>
+                                    </div>
+                                    <div className={`stat-icon ${stat.bg} ${stat.color}`}>
+                                        <Icon size={24} />
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="card">
+                        <div className="card-header">
+                            <h2>Recent Activity</h2>
+                        </div>
+                        <p className="text-muted">No recent activity to show.</p>
+                    </div>
+                </>
+            )}
+
+            {activeTab === 'insights' && <HealthInsights />}
+
+            {activeTab === 'analytics' && <AnalyticsDashboard />}
         </div>
     );
 };

@@ -3,6 +3,9 @@ package com.medvault.backend.models;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.Period;
 import java.util.Date;
 
 @Entity
@@ -15,11 +18,12 @@ public class PatientProfile {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Link back to the generic User entity
+    // Link to User
     @OneToOne
-    @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
+    @Temporal(TemporalType.DATE)
     private Date dateOfBirth;
 
     private String gender;
@@ -31,4 +35,17 @@ public class PatientProfile {
 
     @Column(columnDefinition = "TEXT")
     private String medicalHistory;
+
+    // =============================
+    // Calculate Age from DOB
+    // =============================
+    @Transient
+    public Integer getAge() {
+        if (dateOfBirth == null) {
+            return null;
+        }
+
+        LocalDate dob = new java.sql.Date(dateOfBirth.getTime()).toLocalDate();
+        return Period.between(dob, LocalDate.now()).getYears();
+    }
 }

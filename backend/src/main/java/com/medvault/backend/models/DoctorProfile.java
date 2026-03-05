@@ -14,9 +14,9 @@ public class DoctorProfile {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Link back to the generic User entity
+    // Link to User
     @OneToOne
-    @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
     private String specialty;
@@ -24,8 +24,7 @@ public class DoctorProfile {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
-    // Storing JSON as text for simplicity in this integration, usually these would
-    // be separate tables
+    // JSON stored as text
     @Column(columnDefinition = "TEXT")
     private String educationJson;
 
