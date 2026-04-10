@@ -14,12 +14,16 @@ import com.medvault.backend.models.Notification;
 import com.medvault.backend.models.DoctorAvailability;
 import com.medvault.backend.repository.DoctorAvailabilityRepository;
 import com.medvault.backend.service.EmailService;
+import com.medvault.backend.exception.ResourceNotFoundException;
+import com.medvault.backend.exception.BadRequestException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 import com.medvault.backend.dto.AppointmentDTO;
 import java.time.LocalDate;
@@ -82,7 +86,9 @@ public class PatientController {
         List<String> allSlots = List.of(
                 "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM",
                 "11:00 AM", "11:30 AM", "01:00 PM", "01:30 PM",
-                "02:00 PM", "02:30 PM", "03:00 PM", "03:30 PM", "04:00 PM");
+                "02:00 PM", "02:30 PM", "03:00 PM", "03:30 PM", "04:00 PM",
+                "05:00 PM", "05:30 PM", "06:00 PM", "06:30 PM",
+                "07:00 PM", "07:30 PM", "08:00 PM", "08:30 PM");
 
         List<Appointment> bookedAppointments = appointmentRepository.findByDoctorId(id).stream()
                 .filter(a -> a.getAppointmentDate() != null && a.getAppointmentDate().toString().equals(date))
@@ -101,14 +107,41 @@ public class PatientController {
     @PreAuthorize("hasRole('PATIENT')")
     @PostMapping("/appointments")
     public ResponseEntity<?> bookAppointment(@RequestBody AppointmentDTO appointmentDto) {
+        // Validation
+        if (appointmentDto.getDoctorId() == null || appointmentDto.getPatientId() == null) {
+            throw new BadRequestException("Doctor ID and Patient ID are required");
+        }
+        
+        if (appointmentDto.getDate() == null || appointmentDto.getTimeSlot() == null) {
+            throw new BadRequestException("Date and time slot are required");
+        }
+        
+        LocalDate appointmentDate = LocalDate.parse(appointmentDto.getDate());
+        if (appointmentDate.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Cannot book appointments in the past");
+        }
+
+        User doctor = userRepository.findById(appointmentDto.getDoctorId())
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with ID: " + appointmentDto.getDoctorId()));
+        User patient = userRepository.findById(appointmentDto.getPatientId())
+                .orElseThrow(() -> new ResourceNotFoundException("Patient not found with ID: " + appointmentDto.getPatientId()));
+
+        // Check if slot is already booked
+        List<Appointment> existingAppointments = appointmentRepository.findByDoctorIdAndAppointmentDate(
+                appointmentDto.getDoctorId(), appointmentDate);
+        boolean slotTaken = existingAppointments.stream()
+                .anyMatch(a -> a.getTimeSlot().equals(appointmentDto.getTimeSlot()) 
+                        && !a.getStatus().equals("CANCELLED") 
+                        && !a.getStatus().equals("REJECTED"));
+        
+        if (slotTaken) {
+            throw new BadRequestException("This time slot is already booked");
+        }
+
         Appointment appointment = new Appointment();
-
-        User doctor = userRepository.findById(appointmentDto.getDoctorId()).orElseThrow();
-        User patient = userRepository.findById(appointmentDto.getPatientId()).orElseThrow();
-
         appointment.setDoctor(doctor);
         appointment.setPatient(patient);
-        appointment.setAppointmentDate(LocalDate.parse(appointmentDto.getDate()));
+        appointment.setAppointmentDate(appointmentDate);
         appointment.setTimeSlot(appointmentDto.getTimeSlot());
         appointment.setConsultationType(appointmentDto.getConsultationType());
         appointment.setReason(appointmentDto.getReason());
@@ -153,6 +186,22 @@ public class PatientController {
         return ResponseEntity.ok(new ApiResponse<>(true, appointments, "Appointments fetched"));
     }
 
+    // GET /api/patients/{id}/appointments/debug - Debug endpoint
+    @GetMapping("/patients/{id}/appointments/debug")
+    public ResponseEntity<?> debugPatientAppointments(@PathVariable Long id) {
+        List<Appointment> appointments = appointmentRepository.findByPatientId(id);
+        List<Appointment> allAppointments = appointmentRepository.findAll();
+        
+        Map<String, Object> debug = new HashMap<>();
+        debug.put("patientId", id);
+        debug.put("patientAppointments", appointments);
+        debug.put("patientAppointmentsCount", appointments.size());
+        debug.put("allAppointments", allAppointments);
+        debug.put("allAppointmentsCount", allAppointments.size());
+        
+        return ResponseEntity.ok(new ApiResponse<>(true, debug, "Debug info"));
+    }
+
     // POST /api/feedback
     @PreAuthorize("hasRole('PATIENT')")
     @PostMapping("/feedback")
@@ -165,7 +214,17 @@ public class PatientController {
     @PreAuthorize("hasRole('PATIENT')")
     @PutMapping("/appointments/{id}/cancel")
     public ResponseEntity<?> cancelAppointment(@PathVariable Long id) {
-        Appointment appointment = appointmentRepository.findById(id).orElseThrow();
+        Appointment appointment = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + id));
+        
+        if (appointment.getStatus().equals("COMPLETED")) {
+            throw new BadRequestException("Cannot cancel completed appointment");
+        }
+        
+        if (appointment.getStatus().equals("CANCELLED")) {
+            throw new BadRequestException("Appointment is already cancelled");
+        }
+        
         appointment.setStatus("CANCELLED");
         appointmentRepository.save(appointment);
 
@@ -187,5 +246,82 @@ public class PatientController {
         );
 
         return ResponseEntity.ok(new ApiResponse<>(true, appointment, "Appointment cancelled successfully"));
+    }
+
+    // PUT /api/patient/appointments/{id}/reschedule
+    @PreAuthorize("hasRole('PATIENT')")
+    @PutMapping("/patient/appointments/{id}/reschedule")
+    public ResponseEntity<?> rescheduleAppointment(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> rescheduleData) {
+        
+        Appointment appointment = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + id));
+        
+        // Only allow rescheduling of rejected appointments
+        if (!appointment.getStatus().equals("REJECTED")) {
+            throw new BadRequestException("Only rejected appointments can be rescheduled");
+        }
+        
+        String newDate = rescheduleData.get("appointmentDate");
+        String newTimeSlot = rescheduleData.get("timeSlot");
+        
+        if (newDate == null || newTimeSlot == null) {
+            throw new BadRequestException("New date and time slot are required");
+        }
+        
+        LocalDate appointmentDate = LocalDate.parse(newDate);
+        if (appointmentDate.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Cannot reschedule to a past date");
+        }
+        
+        // Check if new slot is available
+        List<Appointment> existingAppointments = appointmentRepository.findByDoctorIdAndAppointmentDate(
+                appointment.getDoctor().getId(), appointmentDate);
+        boolean slotTaken = existingAppointments.stream()
+                .filter(a -> !a.getId().equals(id)) // Exclude current appointment
+                .anyMatch(a -> a.getTimeSlot().equals(newTimeSlot) 
+                        && !a.getStatus().equals("CANCELLED") 
+                        && !a.getStatus().equals("REJECTED"));
+        
+        if (slotTaken) {
+            throw new BadRequestException("This time slot is already booked");
+        }
+        
+        // Update appointment with new date/time and reset status to PENDING
+        appointment.setAppointmentDate(appointmentDate);
+        appointment.setTimeSlot(newTimeSlot);
+        appointment.setStatus("PENDING");
+        
+        Appointment updatedAppointment = appointmentRepository.save(appointment);
+        
+        // Send notification to Doctor
+        Notification notification = new Notification();
+        notification.setUserId(appointment.getDoctor().getId());
+        notification.setMessage("Appointment rescheduled by " + appointment.getPatient().getName() + 
+                               " to " + newDate + " at " + newTimeSlot);
+        notification.setType("INFO");
+        notificationRepository.save(notification);
+        
+        // Send email to doctor about rescheduled appointment
+        emailService.sendNewAppointmentNotificationToDoctor(
+            appointment.getDoctor().getEmail(),
+            appointment.getDoctor().getName(),
+            appointment.getPatient().getName(),
+            newDate,
+            newTimeSlot,
+            "Rescheduled appointment - " + (appointment.getReason() != null ? appointment.getReason() : "No reason provided")
+        );
+        
+        // Send email to patient confirming reschedule
+        emailService.sendAppointmentBookingEmail(
+            appointment.getPatient().getEmail(),
+            appointment.getPatient().getName(),
+            appointment.getDoctor().getName(),
+            newDate,
+            newTimeSlot
+        );
+        
+        return ResponseEntity.ok(new ApiResponse<>(true, updatedAppointment, "Appointment rescheduled successfully"));
     }
 }

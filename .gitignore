@@ -11,3 +11,14 @@ frontend/dist/
 
 # Logs
 *.log
+
+# Databases
+*.db
+
+# File Uploads
+uploads/
+frontend/public/uploads/
+
+# Binaries/Tools
+apache-maven-*/
+maven.zip

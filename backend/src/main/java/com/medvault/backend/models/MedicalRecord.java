@@ -16,35 +16,48 @@ public class MedicalRecord {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Patient who owns the record
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "patient_id", nullable = false)
     private User patient;
 
+    // Doctor or healthcare professional who uploaded the record
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "healthcare_professional_id")
     private User healthcareProfessional;
 
+    // Title of the medical document
     private String title;
 
-    private String category; // e.g., "Lab Report", "Prescription", "Diagnosis", "Vaccination", "Imaging"
+    // Category of record (Lab Report, Prescription, etc.)
+    private String category;
 
-    private String fileUrl; // Path to the encrypted document
+    // File location (encrypted file path)
+    private String fileUrl;
 
+    // Date when the file was uploaded
     private LocalDateTime uploadDate;
 
-    private LocalDate documentDate; // Date when the medical document was created/issued
+    // Date when the document was created
+    private LocalDate documentDate;
 
+    // Additional notes
     @Column(columnDefinition = "TEXT")
     private String notes;
 
-    private boolean deleted = false; // Soft delete flag
+    // Soft delete flag
+    private boolean deleted = false;
 
+    // When it was deleted
     private LocalDateTime deletedAt;
 
-    private String fileSize; // Store original file size
+    // File size
+    private String fileSize;
 
-    private String contentType; // Store original content type
+    // File content type (PDF, JPG etc.)
+    private String contentType;
 
+    // Automatically set upload date
     @PrePersist
     protected void onCreate() {
         if (uploadDate == null) {
@@ -52,6 +65,7 @@ public class MedicalRecord {
         }
     }
 
+    // Soft delete method
     public void markAsDeleted() {
         this.deleted = true;
         this.deletedAt = LocalDateTime.now();

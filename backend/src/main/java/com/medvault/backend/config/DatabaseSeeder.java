@@ -25,6 +25,15 @@ public class DatabaseSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        // Your Patient Account
+        if (!userRepository.existsByEmail("kudarakmuralikarthik@gmail.com")) {
+            User patient = new User("kudarakmuralikarthik@gmail.com",
+                    passwordEncoder.encode("Karthik@583"),
+                    "Murali Karthik Kudara",
+                    "ROLE_PATIENT");
+            userRepository.save(patient);
+        }
+
         // Patient 1
         if (!userRepository.existsByEmail("michael.smith@example.com")) {
             User patient = new User("michael.smith@example.com",
@@ -41,7 +50,37 @@ public class DatabaseSeeder implements CommandLineRunner {
                     "Sarah Jenkins",
                     "ROLE_PATIENT");
             userRepository.save(patient);
-            System.out.println("--- Realistic Patients Seeded ---");
+            System.out.println("--- Patients Seeded ---");
+        }
+
+        // Your Doctor Account - Krishna
+        if (!userRepository.existsByEmail("krishna@yopmail.com")) {
+            User doctor = new User("krishna@yopmail.com",
+                    passwordEncoder.encode("Krishna@123"),
+                    "Dr. Krishna",
+                    "ROLE_DOCTOR");
+            userRepository.save(doctor);
+
+            DoctorProfile profile = new DoctorProfile();
+            profile.setUser(doctor);
+            profile.setSpecialty("General Medicine");
+            profile.setBio("Experienced general physician providing comprehensive healthcare.");
+            doctorProfileRepository.save(profile);
+        }
+
+        // Your Doctor Account - Shiva
+        if (!userRepository.existsByEmail("shiva@yopmail.com")) {
+            User doctor = new User("shiva@yopmail.com",
+                    passwordEncoder.encode("Shiva@123"),
+                    "Dr. Shiva",
+                    "ROLE_DOCTOR");
+            userRepository.save(doctor);
+
+            DoctorProfile profile = new DoctorProfile();
+            profile.setUser(doctor);
+            profile.setSpecialty("Cardiology");
+            profile.setBio("Specialist in heart and cardiovascular diseases.");
+            doctorProfileRepository.save(profile);
         }
 
         // Doctor 1
@@ -73,7 +112,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             profile.setBio("Specializing in adult neurology, migraines, and movement disorders at MedVault Central.");
             doctorProfileRepository.save(profile);
 
-            System.out.println("--- Realistic Doctors Seeded ---");
+            System.out.println("--- All Users Seeded Successfully ---");
         }
     }
 }

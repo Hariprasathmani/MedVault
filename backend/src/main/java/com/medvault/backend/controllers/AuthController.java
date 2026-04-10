@@ -104,6 +104,135 @@ public class AuthController {
                 return ResponseEntity.ok(new ApiResponse<>(true, null, "OTP sent successfully"));
         }
 
+        @PostMapping("/forgot-password")
+        public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
+                String email = request.get("email");
+                if (email == null || email.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Email is required"));
+                }
+
+                // Check if user exists
+                User user = userRepository.findByEmail(email).orElse(null);
+                if (user == null) {
+                        return ResponseEntity.badRequest()
+                                        .body(new ApiResponse<>(false, null, "No account found with this email address"));
+                }
+
+                // Generate OTP for password reset
+                String otp = otpService.generateOtp(email);
+                emailService.sendPasswordResetOtpEmail(email, otp, user.getName());
+
+                return ResponseEntity.ok(new ApiResponse<>(true, null, "Password reset OTP sent to your email"));
+        }
+
+        @PostMapping("/reset-password")
+        public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
+                String email = request.get("email");
+                String otp = request.get("otp");
+                String newPassword = request.get("newPassword");
+
+                if (email == null || email.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Email is required"));
+                }
+                if (otp == null || otp.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "OTP is required"));
+                }
+                if (newPassword == null || newPassword.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "New password is required"));
+                }
+
+                // Verify OTP
+                if (!otpService.validateOtp(email, otp)) {
+                        return ResponseEntity.badRequest()
+                                        .body(new ApiResponse<>(false, null, "Invalid or expired OTP"));
+                }
+
+                // Find user and update password
+                User user = userRepository.findByEmail(email).orElse(null);
+                if (user == null) {
+                        return ResponseEntity.badRequest()
+                                        .body(new ApiResponse<>(false, null, "User not found"));
+                }
+
+                // Update password
+                user.setPassword(encoder.encode(newPassword));
+                userRepository.save(user);
+
+                // Send confirmation email
+                emailService.sendPasswordResetConfirmationEmail(email, user.getName());
+
+                return ResponseEntity.ok(new ApiResponse<>(true, null, "Password reset successfully"));
+        }
+
+        @PostMapping("/google-login")
+        public ResponseEntity<?> googleLogin(@RequestBody Map<String, String> request) {
+                String email = request.get("email");
+                String name = request.get("name");
+                String googleId = request.get("googleId");
+                String role = request.get("role");
+                String avatar = request.get("avatar");
+
+                if (email == null || email.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Email is required"));
+                }
+                if (name == null || name.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Name is required"));
+                }
+                if (googleId == null || googleId.trim().isEmpty()) {
+                        return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Google ID is required"));
+                }
+
+                // Set default role if not provided
+                if (role == null || role.trim().isEmpty()) {
+                        role = "ROLE_PATIENT";
+                } else {
+                        role = role.equals("doctor") ? "ROLE_DOCTOR" : "ROLE_PATIENT";
+                }
+
+                User user = userRepository.findByEmail(email).orElse(null);
+
+                if (user == null) {
+                        // Create new user with Google authentication
+                        user = new User(email, encoder.encode(googleId), name, role);
+                        
+                        // Set avatar from Google or generate one
+                        if (avatar != null && !avatar.trim().isEmpty()) {
+                                user.setAvatar(avatar);
+                        } else {
+                                user.setAvatar("https://ui-avatars.com/api/?name=" + name.replace(" ", "+") + "&background=0ea5e9&color=fff");
+                        }
+                        
+                        userRepository.save(user);
+
+                        // Create profile based on role
+                        if (role.equals("ROLE_DOCTOR")) {
+                                DoctorProfile profile = new DoctorProfile();
+                                profile.setUser(user);
+                                doctorProfileRepository.save(profile);
+                        } else {
+                                PatientProfile profile = new PatientProfile();
+                                profile.setUser(user);
+                                patientProfileRepository.save(profile);
+                        }
+                } else {
+                        // Update existing user's avatar if provided
+                        if (avatar != null && !avatar.trim().isEmpty()) {
+                                user.setAvatar(avatar);
+                                userRepository.save(user);
+                        }
+                }
+
+                // Generate JWT token
+                String jwt = jwtUtils.generateJwtTokenFromUsername(user.getEmail());
+
+                return ResponseEntity.ok(new ApiResponse<JwtResponse>(true, new JwtResponse(jwt,
+                                user.getId(),
+                                user.getEmail(),
+                                user.getName(),
+                                user.getRole(),
+                                user.getAvatar()), "Google login successful"));
+        }
+
         @PostMapping("/register")
         public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequest signUpRequest) {
                 if (userRepository.existsByEmail(signUpRequest.getEmail())) {

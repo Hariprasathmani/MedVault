@@ -8,6 +8,8 @@ import com.medvault.backend.repository.DoctorAvailabilityRepository;
 import com.medvault.backend.repository.NotificationRepository;
 import com.medvault.backend.models.Notification;
 import com.medvault.backend.service.EmailService;
+import com.medvault.backend.exception.ResourceNotFoundException;
+import com.medvault.backend.exception.BadRequestException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -70,11 +72,26 @@ public class DoctorController {
     // PUT /api/doctor/requests/{id}
     @PutMapping("/requests/{id}")
     public ResponseEntity<?> updateRequestStatus(@PathVariable Long id, @RequestBody Map<String, String> statusUpdate) {
-        String newStatus = statusUpdate.get("status").toUpperCase(); // Standardize to "APPROVED" or "REJECTED"
+        String newStatus = statusUpdate.get("status");
+        
+        if (newStatus == null || newStatus.trim().isEmpty()) {
+            throw new BadRequestException("Status is required");
+        }
+        
+        newStatus = newStatus.toUpperCase();
+        
+        if (!newStatus.equals("APPROVED") && !newStatus.equals("REJECTED")) {
+            throw new BadRequestException("Status must be either APPROVED or REJECTED");
+        }
 
-        Appointment appointment = appointmentRepository.findById(id).orElseThrow();
+        Appointment appointment = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + id));
+        
+        if (!appointment.getStatus().equals("PENDING")) {
+            throw new BadRequestException("Can only approve/reject pending appointments");
+        }
+        
         appointment.setStatus(newStatus);
-
         appointmentRepository.save(appointment);
 
         // Send notification to Patient
@@ -110,7 +127,17 @@ public class DoctorController {
     // POST /api/doctor/consultation/{id}
     @PostMapping("/consultation/{id}")
     public ResponseEntity<?> completeConsultation(@PathVariable Long id, @RequestBody String consultationDataJson) {
-        Appointment appointment = appointmentRepository.findById(id).orElseThrow();
+        if (consultationDataJson == null || consultationDataJson.trim().isEmpty()) {
+            throw new BadRequestException("Consultation data is required");
+        }
+        
+        Appointment appointment = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found with ID: " + id));
+        
+        if (!appointment.getStatus().equals("APPROVED")) {
+            throw new BadRequestException("Can only complete approved appointments");
+        }
+        
         appointment.setConsultationDataJson(consultationDataJson);
         appointment.setStatus("COMPLETED");
 
@@ -149,6 +176,22 @@ public class DoctorController {
         return ResponseEntity.ok(new ApiResponse<>(true, availability, "Availability fetched"));
     }
 
+    // GET /api/doctor/appointments/debug/{doctorId} - Debug endpoint
+    @GetMapping("/appointments/debug/{doctorId}")
+    public ResponseEntity<?> debugAppointments(@PathVariable Long doctorId) {
+        List<Appointment> appointments = appointmentRepository.findByDoctorId(doctorId);
+        List<Appointment> allAppointments = appointmentRepository.findAll();
+        
+        Map<String, Object> debug = new HashMap<>();
+        debug.put("doctorId", doctorId);
+        debug.put("doctorAppointments", appointments);
+        debug.put("doctorAppointmentsCount", appointments.size());
+        debug.put("allAppointments", allAppointments);
+        debug.put("allAppointmentsCount", allAppointments.size());
+        
+        return ResponseEntity.ok(new ApiResponse<>(true, debug, "Debug info"));
+    }
+
     // PUT /api/doctor/availability/{doctorId}
     @PutMapping("/availability/{doctorId}")
     public ResponseEntity<?> updateAvailability(@PathVariable Long doctorId, @RequestBody DoctorAvailability newAvail) {
@@ -163,5 +206,15 @@ public class DoctorController {
 
         availabilityRepository.save(availability);
         return ResponseEntity.ok(new ApiResponse<>(true, availability, "Availability updated"));
+    }
+
+    // GET /api/doctor/consultation-history/{doctorId}
+    @GetMapping("/consultation-history/{doctorId}")
+    public ResponseEntity<?> getConsultationHistory(@PathVariable Long doctorId) {
+        List<Appointment> completedAppointments = appointmentRepository.findByDoctorId(doctorId).stream()
+                .filter(app -> "COMPLETED".equals(app.getStatus()))
+                .collect(java.util.stream.Collectors.toList());
+        
+        return ResponseEntity.ok(new ApiResponse<>(true, completedAppointments, "Consultation history fetched"));
     }
 }

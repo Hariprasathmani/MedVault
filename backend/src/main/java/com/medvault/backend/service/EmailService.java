@@ -53,6 +53,42 @@ public class EmailService {
     }
 
     /**
+     * Sends password reset OTP email
+     */
+    public void sendPasswordResetOtpEmail(String toEmail, String otp, String userName) {
+
+        String subject = "MedVault - Password Reset Request";
+
+        String body = "Dear " + userName + ",\n\n"
+                + "We received a request to reset your password for your MedVault account.\n\n"
+                + "Your One-Time Password (OTP) for password reset is: " + otp + "\n\n"
+                + "This code will expire in 5 minutes.\n\n"
+                + "If you did not request this password reset, please ignore this email.\n\n"
+                + "Thank you,\nThe MedVault Team";
+
+        sendEmail(toEmail, subject, body);
+    }
+
+    /**
+     * Sends password reset confirmation email
+     */
+    public void sendPasswordResetConfirmationEmail(String toEmail, String userName) {
+
+        String subject = "MedVault - Password Reset Successful";
+
+        String body = "Dear " + userName + ",\n\n"
+                + "Your password has been successfully reset for your MedVault account.\n\n"
+                + "If you did not make this change, please contact our support team immediately.\n\n"
+                + "For security reasons, we recommend:\n"
+                + "- Using a strong, unique password\n"
+                + "- Not sharing your password with anyone\n"
+                + "- Logging out from shared devices\n\n"
+                + "Thank you,\nThe MedVault Team";
+
+        sendEmail(toEmail, subject, body);
+    }
+
+    /**
      * Appointment booking email
      */
     public void sendAppointmentBookingEmail(String patientEmail, String patientName,

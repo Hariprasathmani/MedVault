@@ -34,10 +34,7 @@ export const AppointmentProvider = ({ children }) => {
                     setAppointments(appsRes.data.data);
                 }
             } else if (user.role === 'doctor') {
-                // Fetch stats and all appointments
                 const appsRes = await api.get(`/doctor/appointments/${user.id}`);
-                // You could also fetch stats here if needed by the context
-
                 if (appsRes.data.success) {
                     setAppointments(appsRes.data.data);
                 }
@@ -51,10 +48,12 @@ export const AppointmentProvider = ({ children }) => {
                             [user.id]: availRes.data.data
                         }));
                     }
-                } catch (e) { console.error("Could not fetch availability"); }
+                } catch (e) { 
+                    console.error("Could not fetch availability"); 
+                }
             }
         } catch (error) {
-            console.error("Error fetching context data:", error);
+            console.error("Error fetching appointments:", error);
         } finally {
             setLoadingData(false);
         }
@@ -79,13 +78,20 @@ export const AppointmentProvider = ({ children }) => {
 
     const bookAppointment = async (data) => {
         try {
+            console.log('Booking appointment:', data);
             const response = await api.post('/appointments', data);
+            console.log('Booking response:', response.data);
             if (response.data.success) {
-                setAppointments(prev => [...prev, response.data.data]);
+                console.log('Appointment booked successfully, refreshing data...');
+                // Add a small delay to ensure database transaction is complete
+                await new Promise(resolve => setTimeout(resolve, 500));
+                // Refresh all appointments to get the latest data
+                await fetchData();
                 return response.data.data;
             }
         } catch (error) {
-            console.error("Error booking appointment", error);
+            console.error("Error booking appointment:", error);
+            console.error("Error details:", error.response?.data);
             throw error;
         }
     };
@@ -177,7 +183,9 @@ export const AppointmentProvider = ({ children }) => {
             completeConsultation,
             updateDoctorAvailability,
             submitFeedback,
-            fetchDoctorSlots
+            fetchDoctorSlots,
+            refreshAppointments: fetchData,
+            loadingData
         }}>
             {children}
         </AppointmentContext.Provider>

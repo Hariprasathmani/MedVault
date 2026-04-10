@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, Plus, Trash2, Save, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Calendar, Clock, Plus, Trash2, Save, AlertCircle, CheckCircle, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppointments } from '../../context/AppointmentContext';
 
@@ -7,11 +7,10 @@ const AvailabilityManagement = () => {
     const { user } = useAuth();
     const { availability, updateDoctorAvailability } = useAppointments();
 
-    // Use user ID from AuthContext
     const defaultAvailability = {
         workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-        startTime: '09:00 AM',
-        endTime: '05:00 PM',
+        startTime: '09:00',
+        endTime: '17:00',
         duration: 30,
         blockedDates: []
     };
@@ -26,6 +25,7 @@ const AvailabilityManagement = () => {
 
     const [localSchedule, setLocalSchedule] = useState(currentAvailability);
     const [newBlockedDate, setNewBlockedDate] = useState('');
+    const [saveSuccess, setSaveSuccess] = useState(false);
 
     useEffect(() => {
         if (doctorId && availability[doctorId]) {
@@ -52,7 +52,8 @@ const AvailabilityManagement = () => {
         }
         try {
             await updateDoctorAvailability(doctorId, localSchedule);
-            alert('Availability settings saved successfully!');
+            setSaveSuccess(true);
+            setTimeout(() => setSaveSuccess(false), 3000);
         } catch (error) {
             alert('Failed to save settings: ' + (error.response?.data?.message || error.message));
         }
@@ -77,136 +78,588 @@ const AvailabilityManagement = () => {
 
     const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+    const workingDaysCount = localSchedule.workingDays.length;
+    const blockedDatesCount = localSchedule.blockedDates.length;
+    const hoursPerDay = localSchedule.endTime && localSchedule.startTime 
+        ? parseInt(localSchedule.endTime.split(':')[0]) - parseInt(localSchedule.startTime.split(':')[0])
+        : 8;
+
     return (
-        <div className="availability-management">
-            <header style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                    <h1 style={{ fontSize: '1.875rem', fontWeight: 700 }}>Schedule Management</h1>
-                    <p style={{ color: '#64748b' }}>Configure your working hours and consultation rules.</p>
+        <div style={{ 
+            padding: '2.5rem',
+            background: 'linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%)', 
+            minHeight: '100vh',
+            fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+        }}>
+            {/* Hero Header */}
+            <div style={{ 
+                background: 'white', 
+                borderRadius: '24px', 
+                padding: '2.5rem',
+                marginBottom: '2rem',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                border: '2px solid #e2e8f0',
+                position: 'relative',
+                overflow: 'hidden'
+            }}>
+                <div style={{ 
+                    position: 'absolute', 
+                    top: 0, 
+                    right: 0, 
+                    width: '400px', 
+                    height: '400px', 
+                    background: 'linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%)', 
+                    opacity: 0.05, 
+                    borderRadius: '50%', 
+                    transform: 'translate(30%, -30%)' 
+                }} />
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '2rem', position: 'relative' }}>
+                    <div style={{ flex: 1 }}>
+                        <div style={{ 
+                            display: 'inline-block', 
+                            background: 'linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%)', 
+                            padding: '0.5rem 1.25rem', 
+                            borderRadius: '12px', 
+                            marginBottom: '1rem',
+                            boxShadow: '0 4px 12px rgba(124, 58, 237, 0.3)'
+                        }}>
+                            <span style={{ color: 'white', fontSize: '0.85rem', fontWeight: '700', letterSpacing: '0.5px' }}>
+                                ⏰ SCHEDULE MANAGEMENT
+                            </span>
+                        </div>
+                        <h1 style={{ 
+                            fontSize: '2.5rem', 
+                            fontWeight: '800', 
+                            color: '#1e293b',
+                            marginBottom: '0.75rem',
+                            lineHeight: '1.2',
+                            letterSpacing: '-0.5px'
+                        }}>
+                            Availability Settings
+                        </h1>
+                        <p style={{ 
+                            color: '#64748b', 
+                            fontSize: '1.1rem', 
+                            fontWeight: '500',
+                            maxWidth: '600px'
+                        }}>
+                            Configure your working hours and consultation rules.
+                        </p>
+                    </div>
+
+                    {/* Stats */}
+                    <div style={{ display: 'flex', gap: '1.5rem' }}>
+                        <div style={{ 
+                            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', 
+                            padding: '1.5rem 2rem', 
+                            borderRadius: '20px',
+                            boxShadow: '0 8px 24px rgba(16, 185, 129, 0.3)',
+                            minWidth: '140px',
+                            textAlign: 'center'
+                        }}>
+                            <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                Working Days
+                            </div>
+                            <div style={{ color: 'white', fontSize: '2.5rem', fontWeight: '800' }}>
+                                {workingDaysCount}
+                            </div>
+                        </div>
+                        <div style={{ 
+                            background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', 
+                            padding: '1.5rem 2rem', 
+                            borderRadius: '20px',
+                            boxShadow: '0 8px 24px rgba(245, 158, 11, 0.3)',
+                            minWidth: '140px',
+                            textAlign: 'center'
+                        }}>
+                            <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                Hours/Day
+                            </div>
+                            <div style={{ color: 'white', fontSize: '2.5rem', fontWeight: '800' }}>
+                                {hoursPerDay}h
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <button className="btn btn-primary" onClick={handleSave} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Save size={18} />
-                    Save Changes
+
+                {/* Save Button */}
+                <button 
+                    onClick={handleSave}
+                    style={{ 
+                        marginTop: '2rem',
+                        padding: '1.25rem 2.5rem',
+                        borderRadius: '14px',
+                        border: 'none',
+                        background: saveSuccess ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%)',
+                        color: 'white',
+                        fontWeight: '700',
+                        fontSize: '1rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        boxShadow: saveSuccess ? '0 8px 20px rgba(16, 185, 129, 0.4)' : '0 8px 20px rgba(124, 58, 237, 0.4)',
+                        transition: 'all 0.3s ease',
+                        letterSpacing: '0.3px'
+                    }}
+                    onMouseEnter={(e) => {
+                        if (!saveSuccess) {
+                            e.target.style.transform = 'translateY(-2px)';
+                            e.target.style.boxShadow = '0 12px 28px rgba(124, 58, 237, 0.5)';
+                        }
+                    }}
+                    onMouseLeave={(e) => {
+                        e.target.style.transform = 'translateY(0)';
+                        e.target.style.boxShadow = saveSuccess ? '0 8px 20px rgba(16, 185, 129, 0.4)' : '0 8px 20px rgba(124, 58, 237, 0.4)';
+                    }}
+                >
+                    {saveSuccess ? <CheckCircle size={22} strokeWidth={2.5} /> : <Save size={22} strokeWidth={2.5} />}
+                    {saveSuccess ? 'Saved Successfully!' : 'Save Changes'}
                 </button>
-            </header>
+            </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                {/* Working Days & Hours */}
-                <div className="card" style={{ padding: '1.5rem' }}>
-                    <h3 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Calendar size={20} className="text-primary" />
-                        Working Schedule
-                    </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                {/* Working Schedule Card */}
+                <div style={{ 
+                    background: 'white',
+                    borderRadius: '20px',
+                    padding: '2rem',
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+                    border: '2px solid #e2e8f0',
+                    position: 'relative',
+                    overflow: 'hidden'
+                }}>
+                    <div style={{ 
+                        position: 'absolute', 
+                        top: 0, 
+                        right: 0, 
+                        width: '200px', 
+                        height: '200px', 
+                        background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', 
+                        opacity: 0.05, 
+                        borderRadius: '50%', 
+                        transform: 'translate(40%, -40%)' 
+                    }} />
 
-                    <div style={{ marginBottom: '1.5rem' }}>
-                        <label style={{ display: 'block', marginBottom: '0.75rem', fontWeight: 500 }}>Working Days</label>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                            {daysOfWeek.map(day => (
-                                <button
-                                    key={day}
-                                    onClick={() => toggleDay(day)}
-                                    style={{
-                                        padding: '0.5rem 1rem',
-                                        borderRadius: '20px',
-                                        border: '1px solid',
-                                        borderColor: localSchedule.workingDays.includes(day) ? '#0ea5e9' : '#e2e8f0',
-                                        backgroundColor: localSchedule.workingDays.includes(day) ? '#e0f2fe' : 'transparent',
-                                        color: localSchedule.workingDays.includes(day) ? '#0369a1' : '#64748b',
-                                        cursor: 'pointer',
-                                        fontSize: '0.875rem',
-                                        transition: 'all 0.2s'
-                                    }}
-                                >
-                                    {day}
-                                </button>
-                            ))}
+                    <div style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '1rem', 
+                        marginBottom: '2rem',
+                        position: 'relative'
+                    }}>
+                        <div style={{
+                            width: '56px',
+                            height: '56px',
+                            borderRadius: '16px',
+                            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: '0 8px 20px rgba(16, 185, 129, 0.3)'
+                        }}>
+                            <Calendar size={28} color="white" strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h3 style={{ 
+                                fontSize: '1.5rem', 
+                                fontWeight: '800', 
+                                margin: 0,
+                                color: '#0f172a',
+                                letterSpacing: '-0.3px'
+                            }}>
+                                Working Schedule
+                            </h3>
+                            <p style={{ margin: '0.25rem 0 0 0', color: '#64748b', fontSize: '0.9rem', fontWeight: '600' }}>
+                                Set your availability
+                            </p>
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+                    {/* Working Days */}
+                    <div style={{ marginBottom: '2rem' }}>
+                        <label style={{ 
+                            display: 'block', 
+                            marginBottom: '1rem', 
+                            fontWeight: '700',
+                            fontSize: '0.9rem',
+                            color: '#475569',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.5px'
+                        }}>
+                            Working Days
+                        </label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                            {daysOfWeek.map(day => {
+                                const isSelected = localSchedule.workingDays.includes(day);
+                                return (
+                                    <button
+                                        key={day}
+                                        onClick={() => toggleDay(day)}
+                                        style={{
+                                            padding: '0.875rem 1.5rem',
+                                            borderRadius: '14px',
+                                            border: isSelected ? 'none' : '2px solid #e2e8f0',
+                                            backgroundColor: isSelected ? '#10b981' : 'white',
+                                            color: isSelected ? 'white' : '#64748b',
+                                            cursor: 'pointer',
+                                            fontSize: '0.9rem',
+                                            fontWeight: '700',
+                                            transition: 'all 0.3s ease',
+                                            boxShadow: isSelected ? '0 4px 12px rgba(16, 185, 129, 0.3)' : 'none'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            if (!isSelected) {
+                                                e.target.style.borderColor = '#cbd5e1';
+                                                e.target.style.backgroundColor = '#f8fafc';
+                                            }
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            if (!isSelected) {
+                                                e.target.style.borderColor = '#e2e8f0';
+                                                e.target.style.backgroundColor = 'white';
+                                            }
+                                        }}
+                                    >
+                                        {day.substring(0, 3)}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Time Settings */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
                         <div>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 500 }}>Start Time</label>
+                            <label style={{ 
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                marginBottom: '0.75rem', 
+                                fontWeight: '700',
+                                fontSize: '0.85rem',
+                                color: '#475569',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.5px'
+                            }}>
+                                <Sun size={16} color="#f59e0b" />
+                                Start Time
+                            </label>
                             <input
                                 type="time"
-                                className="form-input"
-                                value={convertToInputTime(localSchedule.startTime)}
-                                onChange={(e) => setLocalSchedule({ ...localSchedule, startTime: convertTo12Hour(e.target.value) })}
-                                style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                                value={localSchedule.startTime}
+                                onChange={(e) => setLocalSchedule({ ...localSchedule, startTime: e.target.value })}
+                                style={{ 
+                                    width: '100%', 
+                                    padding: '1rem', 
+                                    borderRadius: '14px', 
+                                    border: '2px solid #e2e8f0',
+                                    fontSize: '1rem',
+                                    fontWeight: '600',
+                                    outline: 'none',
+                                    transition: 'all 0.3s ease'
+                                }}
+                                onFocus={(e) => {
+                                    e.target.style.borderColor = '#10b981';
+                                    e.target.style.boxShadow = '0 4px 12px rgba(16, 185, 129, 0.15)';
+                                }}
+                                onBlur={(e) => {
+                                    e.target.style.borderColor = '#e2e8f0';
+                                    e.target.style.boxShadow = 'none';
+                                }}
                             />
                         </div>
                         <div>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 500 }}>End Time</label>
+                            <label style={{ 
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                marginBottom: '0.75rem', 
+                                fontWeight: '700',
+                                fontSize: '0.85rem',
+                                color: '#475569',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.5px'
+                            }}>
+                                <Moon size={16} color="#7c3aed" />
+                                End Time
+                            </label>
                             <input
                                 type="time"
-                                className="form-input"
-                                value={convertToInputTime(localSchedule.endTime)}
-                                onChange={(e) => setLocalSchedule({ ...localSchedule, endTime: convertTo12Hour(e.target.value) })}
-                                style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                                value={localSchedule.endTime}
+                                onChange={(e) => setLocalSchedule({ ...localSchedule, endTime: e.target.value })}
+                                style={{ 
+                                    width: '100%', 
+                                    padding: '1rem', 
+                                    borderRadius: '14px', 
+                                    border: '2px solid #e2e8f0',
+                                    fontSize: '1rem',
+                                    fontWeight: '600',
+                                    outline: 'none',
+                                    transition: 'all 0.3s ease'
+                                }}
+                                onFocus={(e) => {
+                                    e.target.style.borderColor = '#10b981';
+                                    e.target.style.boxShadow = '0 4px 12px rgba(16, 185, 129, 0.15)';
+                                }}
+                                onBlur={(e) => {
+                                    e.target.style.borderColor = '#e2e8f0';
+                                    e.target.style.boxShadow = 'none';
+                                }}
                             />
                         </div>
                     </div>
 
+                    {/* Consultation Duration */}
                     <div>
-                        <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 500 }}>Consultation Duration</label>
+                        <label style={{ 
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            marginBottom: '0.75rem', 
+                            fontWeight: '700',
+                            fontSize: '0.85rem',
+                            color: '#475569',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.5px'
+                        }}>
+                            <Clock size={16} color="#06b6d4" />
+                            Consultation Duration
+                        </label>
                         <select
-                            className="form-input"
                             value={localSchedule.duration}
                             onChange={(e) => setLocalSchedule({ ...localSchedule, duration: parseInt(e.target.value) })}
-                            style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                            style={{ 
+                                width: '100%', 
+                                padding: '1rem', 
+                                borderRadius: '14px', 
+                                border: '2px solid #e2e8f0',
+                                fontSize: '1rem',
+                                fontWeight: '600',
+                                outline: 'none',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                backgroundColor: 'white'
+                            }}
+                            onFocus={(e) => {
+                                e.target.style.borderColor = '#10b981';
+                                e.target.style.boxShadow = '0 4px 12px rgba(16, 185, 129, 0.15)';
+                            }}
+                            onBlur={(e) => {
+                                e.target.style.borderColor = '#e2e8f0';
+                                e.target.style.boxShadow = 'none';
+                            }}
                         >
                             <option value={15}>15 Minutes</option>
                             <option value={30}>30 Minutes</option>
+                            <option value={45}>45 Minutes</option>
                             <option value={60}>60 Minutes</option>
                         </select>
                     </div>
                 </div>
 
-                {/* Blocked Dates (Leave Mode) */}
-                <div className="card" style={{ padding: '1.5rem' }}>
-                    <h3 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <AlertCircle size={20} className="text-rose-600" />
-                        Blocked Dates (Leave Mode)
-                    </h3>
+                {/* Blocked Dates Card */}
+                <div style={{ 
+                    background: 'white',
+                    borderRadius: '20px',
+                    padding: '2rem',
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+                    border: '2px solid #e2e8f0',
+                    position: 'relative',
+                    overflow: 'hidden'
+                }}>
+                    <div style={{ 
+                        position: 'absolute', 
+                        top: 0, 
+                        right: 0, 
+                        width: '200px', 
+                        height: '200px', 
+                        background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', 
+                        opacity: 0.05, 
+                        borderRadius: '50%', 
+                        transform: 'translate(40%, -40%)' 
+                    }} />
 
-                    <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
+                    <div style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '1rem', 
+                        marginBottom: '2rem',
+                        position: 'relative'
+                    }}>
+                        <div style={{
+                            width: '56px',
+                            height: '56px',
+                            borderRadius: '16px',
+                            background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: '0 8px 20px rgba(239, 68, 68, 0.3)'
+                        }}>
+                            <AlertCircle size={28} color="white" strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h3 style={{ 
+                                fontSize: '1.5rem', 
+                                fontWeight: '800', 
+                                margin: 0,
+                                color: '#0f172a',
+                                letterSpacing: '-0.3px'
+                            }}>
+                                Blocked Dates
+                            </h3>
+                            <p style={{ margin: '0.25rem 0 0 0', color: '#64748b', fontSize: '0.9rem', fontWeight: '600' }}>
+                                {blockedDatesCount} dates blocked
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Add Blocked Date */}
+                    <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '2rem' }}>
                         <input
                             type="date"
-                            className="form-input"
                             value={newBlockedDate}
                             onChange={(e) => setNewBlockedDate(e.target.value)}
-                            style={{ flex: 1, padding: '0.6rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                            min={new Date().toISOString().split('T')[0]}
+                            style={{ 
+                                flex: 1, 
+                                padding: '1rem', 
+                                borderRadius: '14px', 
+                                border: '2px solid #e2e8f0',
+                                fontSize: '0.95rem',
+                                fontWeight: '600',
+                                outline: 'none',
+                                transition: 'all 0.3s ease'
+                            }}
+                            onFocus={(e) => {
+                                e.target.style.borderColor = '#ef4444';
+                                e.target.style.boxShadow = '0 4px 12px rgba(239, 68, 68, 0.15)';
+                            }}
+                            onBlur={(e) => {
+                                e.target.style.borderColor = '#e2e8f0';
+                                e.target.style.boxShadow = 'none';
+                            }}
                         />
                         <button
-                            className="btn"
                             onClick={addBlockedDate}
-                            style={{ backgroundColor: '#f1f5f9', color: '#475569', padding: '0.6rem 1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                            style={{ 
+                                padding: '1rem 1.75rem',
+                                borderRadius: '14px',
+                                border: 'none',
+                                background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                                color: 'white',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                fontSize: '0.9rem',
+                                fontWeight: '700',
+                                transition: 'all 0.3s ease',
+                                boxShadow: '0 4px 12px rgba(239, 68, 68, 0.3)'
+                            }}
+                            onMouseEnter={(e) => {
+                                e.target.style.transform = 'translateY(-2px)';
+                                e.target.style.boxShadow = '0 8px 20px rgba(239, 68, 68, 0.4)';
+                            }}
+                            onMouseLeave={(e) => {
+                                e.target.style.transform = 'translateY(0)';
+                                e.target.style.boxShadow = '0 4px 12px rgba(239, 68, 68, 0.3)';
+                            }}
                         >
-                            <Plus size={18} />
+                            <Plus size={20} strokeWidth={2.5} />
                             Block
                         </button>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {/* Blocked Dates List */}
+                    <div style={{ 
+                        maxHeight: '400px', 
+                        overflowY: 'auto',
+                        display: 'flex', 
+                        flexDirection: 'column', 
+                        gap: '0.75rem'
+                    }}>
                         {localSchedule.blockedDates.length === 0 ? (
-                            <p style={{ color: '#94a3b8', fontStyle: 'italic', textAlign: 'center' }}>No blocked dates scheduled.</p>
+                            <div style={{
+                                padding: '3rem 2rem',
+                                textAlign: 'center',
+                                background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+                                borderRadius: '14px',
+                                border: '2px dashed #e2e8f0'
+                            }}>
+                                <Calendar size={40} color="#cbd5e1" style={{ margin: '0 auto 1rem' }} />
+                                <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0, fontSize: '0.95rem', fontWeight: '600' }}>
+                                    No blocked dates scheduled
+                                </p>
+                            </div>
                         ) : (
                             localSchedule.blockedDates.map(date => (
                                 <div key={date} style={{
                                     display: 'flex',
                                     justifyContent: 'space-between',
                                     alignItems: 'center',
-                                    padding: '0.75rem 1rem',
-                                    backgroundColor: '#fff1f2',
-                                    border: '1px solid #fecdd3',
-                                    borderRadius: '8px',
-                                    color: '#be123c'
+                                    padding: '1.25rem 1.5rem',
+                                    background: 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)',
+                                    border: '2px solid #fca5a5',
+                                    borderRadius: '14px',
+                                    transition: 'all 0.3s ease'
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateX(4px)';
+                                    e.currentTarget.style.boxShadow = '0 4px 12px rgba(239, 68, 68, 0.2)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateX(0)';
+                                    e.currentTarget.style.boxShadow = 'none';
                                 }}>
-                                    <span style={{ fontWeight: 500 }}>{new Date(date).toLocaleDateString(undefined, { dateStyle: 'long' })}</span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                        <div style={{
+                                            width: '40px',
+                                            height: '40px',
+                                            borderRadius: '10px',
+                                            background: 'white',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center'
+                                        }}>
+                                            <Calendar size={20} color="#dc2626" />
+                                        </div>
+                                        <span style={{ fontWeight: '700', color: '#991b1b', fontSize: '0.95rem' }}>
+                                            {new Date(date + 'T00:00:00').toLocaleDateString('en-US', { 
+                                                weekday: 'short',
+                                                year: 'numeric', 
+                                                month: 'short', 
+                                                day: 'numeric' 
+                                            })}
+                                        </span>
+                                    </div>
                                     <button
                                         onClick={() => removeBlockedDate(date)}
-                                        style={{ border: 'none', background: 'none', color: '#be123c', cursor: 'pointer', display: 'flex' }}
+                                        style={{ 
+                                            border: 'none', 
+                                            background: 'white',
+                                            color: '#dc2626', 
+                                            cursor: 'pointer', 
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            width: '40px',
+                                            height: '40px',
+                                            borderRadius: '10px',
+                                            transition: 'all 0.3s ease'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            e.target.style.background = '#dc2626';
+                                            e.target.style.color = 'white';
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            e.target.style.background = 'white';
+                                            e.target.style.color = '#dc2626';
+                                        }}
                                     >
-                                        <Trash2 size={16} />
+                                        <Trash2 size={18} strokeWidth={2.5} />
                                     </button>
                                 </div>
                             ))
@@ -216,24 +669,6 @@ const AvailabilityManagement = () => {
             </div>
         </div>
     );
-};
-
-// Helper functions for time conversion
-const convertToInputTime = (time12h) => {
-    if (!time12h) return '';
-    const [time, modifier] = time12h.split(' ');
-    let [hours, minutes] = time.split(':');
-    if (hours === '12') hours = '00';
-    if (modifier === 'PM') hours = parseInt(hours, 10) + 12;
-    return `${hours.toString().padStart(2, '0')}:${minutes}`;
-};
-
-const convertTo12Hour = (time24h) => {
-    if (!time24h) return '';
-    let [hours, minutes] = time24h.split(':');
-    const modifier = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12 || 12;
-    return `${hours.toString().padStart(2, '0')}:${minutes} ${modifier}`;
 };
 
 export default AvailabilityManagement;
